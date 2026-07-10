@@ -119,8 +119,8 @@ async function main() {
     } catch (err) {
       console.error(`Run attempt ${attempt}/${MAX_FULL_RETRIES} failed: ${err.shortMessage || err.message}`);
       if (attempt === MAX_FULL_RETRIES) {
-        console.error('Giving up after repeated failures. Just run "npm run index" again later — it resumes from where it left off.');
-        process.exit(1);
+        console.error('Giving up after repeated failures. It will try again on the next scheduled pass.');
+        return; // don't kill the whole server process — just skip this pass
       }
       console.warn('Waiting 20s before restarting the whole pass (progress so far is already saved)...');
       await sleep(20000);
@@ -128,4 +128,9 @@ async function main() {
   }
 }
 
-main();
+module.exports = { runIndexer: main };
+
+// Still runnable directly: `node indexer.js`
+if (require.main === module) {
+  main().then(() => process.exit(0));
+}

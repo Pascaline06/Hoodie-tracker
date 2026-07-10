@@ -1,7 +1,7 @@
 {
   "name": "hoodie-held-since",
   "version": "1.0.0",
-  "description": "Indexes $HOODIE Transfer events on Robinhood Chain to compute continuous holding duration, and serves it via a small API.",
+  "description": "Indexes $HOODIE Transfer events on Robinhood Chain to compute continuous holding duration, and serves it via a small API. Indexing now runs automatically inside the server process.",
   "main": "server.js",
   "scripts": {
     "index": "node indexer.js",

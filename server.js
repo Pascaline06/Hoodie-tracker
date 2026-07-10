@@ -5,9 +5,30 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const cors = require('cors');
+const { runIndexer } = require('./indexer.js');
 
 const STORE_PATH = path.join(__dirname, 'holders.json');
 const PORT = process.env.PORT || 3000;
+const REINDEX_INTERVAL_MS = 60 * 60 * 1000; // hourly
+
+let indexing = false;
+
+async function safeReindex(label) {
+  if (indexing) {
+    console.log(`[${label}] skipped — a previous indexing pass is still running`);
+    return;
+  }
+  indexing = true;
+  console.log(`[${label}] starting indexer pass...`);
+  try {
+    await runIndexer();
+    console.log(`[${label}] indexer pass complete`);
+  } catch (err) {
+    console.error(`[${label}] indexer pass failed:`, err.message);
+  } finally {
+    indexing = false;
+  }
+}
 
 const app = express();
 app.use(cors());
@@ -77,4 +98,11 @@ app.get('/leaderboard', (req, res) => {
   });
 });
 
-app.listen(PORT, () => console.log(`Held-since API running on port ${PORT}`));
+app.listen(PORT, () => {
+  console.log(`Held-since API running on port ${PORT}`);
+  // First pass on boot, so the API isn't stuck answering from a stale/empty
+  // file if the disk was reset on deploy. Runs in the background — the
+  // server is already accepting requests, whatever data exists so far.
+  safeReindex('startup');
+  setInterval(() => safeReindex('scheduled'), REINDEX_INTERVAL_MS);
+});
