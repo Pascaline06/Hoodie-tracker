@@ -1,0 +1,80 @@
+// $HOODIE Held-Since API
+// Serves holders.json (built by indexer.js) to the frontend card tool.
+
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const cors = require('cors');
+
+const STORE_PATH = path.join(__dirname, 'holders.json');
+const PORT = process.env.PORT || 3000;
+
+const app = express();
+app.use(cors());
+
+function readStore() {
+  if (!fs.existsSync(STORE_PATH)) return { lastBlock: 0, holders: {} };
+  return JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
+}
+
+function daysSince(unixSeconds) {
+  if (!unixSeconds) return null;
+  const ms = Date.now() - unixSeconds * 1000;
+  return Math.floor(ms / (1000 * 60 * 60 * 24));
+}
+
+function toDateString(unixSeconds) {
+  if (!unixSeconds) return null;
+  return new Date(unixSeconds * 1000).toISOString(); // e.g. 2026-07-08T15:42:00.000Z
+}
+
+// GET /held-since/0xabc...
+app.get('/held-since/:address', (req, res) => {
+  const store = readStore();
+  const addr = req.params.address.toLowerCase();
+  const match = Object.keys(store.holders).find(a => a.toLowerCase() === addr);
+
+  if (!match) {
+    return res.json({ address: addr, balance: '0', heldSince: null, daysHeld: 0 });
+  }
+
+  const entry = store.holders[match];
+  res.json({
+    address: addr,
+    balance: entry.balance,
+    heldSince: entry.heldSince,
+    heldSinceDate: toDateString(entry.heldSince),
+    daysHeld: daysSince(entry.heldSince)
+  });
+});
+
+// GET /leaderboard?limit=100  -> top N holders currently, ranked by balance
+// "limit" only controls how many rows come back — it is NOT the total holder count.
+app.get('/leaderboard', (req, res) => {
+  const store = readStore();
+  const limit = parseInt(req.query.limit) || 100;
+
+  const allActiveHolders = Object.entries(store.holders)
+    .filter(([, v]) => BigInt(v.balance) > 0n);
+
+  const ranked = allActiveHolders
+    .map(([address, v]) => ({
+      address,
+      balance: v.balance,
+      heldSince: v.heldSince,
+      heldSinceDate: toDateString(v.heldSince),
+      daysHeld: daysSince(v.heldSince)
+    }))
+    .sort((a, b) => (BigInt(b.balance) > BigInt(a.balance) ? 1 : -1))
+    .slice(0, limit)
+    .map((entry, i) => ({ rank: i + 1, ...entry }));
+
+  res.json({
+    asOfBlock: store.lastBlock,
+    totalActiveHolders: allActiveHolders.length, // the real, true count
+    returned: ranked.length,                      // how many this response includes
+    holders: ranked
+  });
+});
+
+app.listen(PORT, () => console.log(`Held-since API running on port ${PORT}`));
