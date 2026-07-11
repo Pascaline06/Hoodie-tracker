@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>$HOODIE — The Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #14110F;
+    --surface: #1E1A16;
+    --surface-2: #26211C;
+    --line: #35302A;
+    --hood: #8B5E3C;
+    --hood-light: #B08256;
+    --parchment-dim: #A99E85;
+    --gold: #C9A15C;
+    --unranked: #6B6255;
+    --text: #EFE9DD;
+    --text-dim: #948A78;
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse 900px 500px at 50% -10%, rgba(139,94,60,0.12), transparent 60%),
+      radial-gradient(ellipse 700px 400px at 90% 100%, rgba(201,161,92,0.06), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    padding: 48px 16px 80px;
+  }
+  .wrap{ max-width: 780px; margin: 0 auto; }
+
+  .eyebrow{
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    font-family:'IBM Plex Mono', monospace; font-size:11px;
+    letter-spacing:0.18em; text-transform:uppercase; color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+  .eyebrow .dot{ width:5px; height:5px; border-radius:50%; background: var(--hood-light); box-shadow: 0 0 8px var(--hood-light); }
+
+  h1.title{
+    font-family:'Fraunces', serif; font-weight: 600; font-size: 40px;
+    line-height: 1.05; text-align:center; margin: 0 0 8px; letter-spacing: -0.01em;
+  }
+  h1.title em{ font-style: italic; font-weight:500; color: var(--hood-light); }
+
+  p.sub{
+    text-align:center; color: var(--text-dim); font-size: 14px; line-height:1.6;
+    max-width: 420px; margin: 0 auto 32px;
+  }
+
+  .stats-row{
+    display:flex; justify-content:center; gap:28px;
+    margin-bottom: 28px; flex-wrap:wrap;
+  }
+  .stat{ text-align:center; }
+  .stat .num{ font-family:'Fraunces', serif; font-weight:600; font-size:22px; color: var(--gold); }
+  .stat .lbl{ font-family:'IBM Plex Mono', monospace; font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color: var(--text-dim); margin-top:2px; }
+
+  .search-panel{
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px; margin-bottom: 22px;
+  }
+  .search-row{ display:flex; gap:8px; }
+  input[type=text]{
+    flex:1; background: var(--bg); border: 1px solid var(--line); border-radius: 9px;
+    padding: 12px 14px; color: var(--text); font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px; outline: none; transition: border-color .15s ease, box-shadow .15s ease; min-width:0;
+  }
+  input[type=text]::placeholder{ color: #514939; }
+  input[type=text]:focus{ border-color: var(--hood-light); box-shadow: 0 0 0 3px rgba(139,94,60,0.22); }
+  button.go{
+    background: linear-gradient(180deg, var(--hood-light), var(--hood)); color: #14110F;
+    border:none; border-radius: 9px; padding: 0 18px; font-weight:600; font-size:13.5px;
+    cursor:pointer; white-space:nowrap;
+  }
+  button.go:hover{ filter: brightness(1.08); }
+  button.go:disabled{ opacity:0.5; }
+
+  .search-result{ display:none; margin-top:14px; }
+  .search-result.show{ display:block; animation: rise .4s ease; }
+  @keyframes rise{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+
+  .result-card{
+    background: var(--surface-2); border: 1px solid var(--gold); border-radius: 10px;
+    padding: 14px 16px; display:flex; justify-content:space-between; align-items:center; gap: 10px; flex-wrap:wrap;
+  }
+  .result-card .addr{ font-family:'IBM Plex Mono', monospace; font-size:12.5px; color: var(--text-dim); }
+  .result-card .rank{ font-family:'Fraunces', serif; font-weight:600; font-size:20px; color: var(--gold); }
+  .result-card .meta{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color: var(--text-dim); text-align:right; }
+
+  .error-msg{
+    display:none; margin-top:12px; padding: 10px 14px; background: rgba(166,69,61,0.1);
+    border: 1px solid rgba(166,69,61,0.35); border-radius: 9px; font-size: 12.5px; color: #E3B4AF;
+  }
+  .error-msg.show{ display:block; }
+
+  .table-panel{
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow:hidden;
+  }
+  table{ width:100%; border-collapse: collapse; }
+  thead th{
+    text-align:left; font-family:'IBM Plex Mono', monospace; font-size:10px;
+    letter-spacing:0.08em; text-transform:uppercase; color: var(--text-dim);
+    padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2);
+  }
+  thead th.num{ text-align:right; }
+  tbody td{
+    padding: 11px 14px; font-size: 13px; border-bottom: 1px solid var(--line);
+    font-family:'IBM Plex Mono', monospace;
+  }
+  tbody td.num{ text-align:right; }
+  tbody tr:last-child td{ border-bottom:none; }
+  tbody tr:hover{ background: rgba(255,255,255,0.02); }
+  tbody tr.highlight{ background: rgba(201,161,92,0.10); }
+  .rank-cell{ color: var(--text-dim); }
+  .rank-cell.top3{ color: var(--gold); font-weight:600; }
+  .addr-cell{ color: var(--parchment-dim); }
+  .tier-pill{
+    display:inline-block; font-size:9.5px; letter-spacing:0.06em; padding: 3px 7px;
+    border-radius: 5px; border: 1px solid var(--gold); color: var(--gold); font-family:'IBM Plex Mono', monospace;
+  }
+  .tier-pill.unranked{ border-color: var(--unranked); color: var(--unranked); }
+
+  .loading-row td{ text-align:center; color: var(--text-dim); padding: 30px; font-family:'IBM Plex Mono', monospace; font-size:12.5px; }
+
+  .disclaimer{ text-align:center; color: #4A4438; font-size: 11px; line-height:1.6; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow"><span class="dot"></span> ROBINHOOD CHAIN &nbsp;·&nbsp; $HOODIE</div>
+  <h1 class="title">The <em>Ledger</em></h1>
+  <p class="sub">Every hood on Robinhood Chain, ranked by conviction. Search any address — no wallet connection required.</p>
+
+  <div class="stats-row">
+    <div class="stat"><div class="num" id="totalHoldersStat">—</div><div class="lbl">Active Holders</div></div>
+    <div class="stat"><div class="num" id="blockStat">—</div><div class="lbl">Synced To Block</div></div>
+  </div>
+
+  <div class="search-panel">
+    <div class="search-row">
+      <input type="text" id="searchInput" placeholder="0x… check any address, ranked or not" autocomplete="off" spellcheck="false">
+      <button class="go" id="searchBtn">Find</button>
+    </div>
+    <div class="error-msg" id="searchError"></div>
+    <div class="search-result" id="searchResult">
+      <div class="result-card">
+        <div>
+          <div class="rank" id="resultRank">—</div>
+          <div class="addr" id="resultAddr">—</div>
+        </div>
+        <div class="meta" id="resultMeta">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-panel">
+    <table>
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Address</th>
+          <th class="num">% Supply</th>
+          <th>Tier</th>
+          <th>Held Since</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr class="loading-row"><td colspan="5">Loading the ledger…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="disclaimer">Independent community tool. Not built or endorsed by Jake or Robinhood Markets, Inc.<br>Top 100 shown by balance · reads live from Robinhood Chain mainnet.</p>
+
+</div>
+
+<script>
+const RPC_URL = "https://rpc.mainnet.chain.robinhood.com";
+const HOODIE_CONTRACT = "0xc72c01aab5f5678dc1d6f5c6d2b417d91d402ba3";
+const TOTAL_SUPPLY = 100000000000;
+const BACKEND_URL = "https://hoodie-tracker.onrender.com";
+
+let DECIMALS = 18; // overwritten by live RPC call on load
+
+async function rpcCall(method, params){
+  const res = await fetch(RPC_URL, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ jsonrpc:'2.0', id:1, method, params })
+  });
+  const data = await res.json();
+  if(data.error) throw new Error(data.error.message);
+  return data.result;
+}
+
+function hexToBigInt(hex){ return (!hex || hex === '0x') ? 0n : BigInt(hex); }
+
+function humanAmount(rawBalanceStr){
+  return Number(BigInt(rawBalanceStr)) / Math.pow(10, DECIMALS);
+}
+
+function formatAmount(n){
+  if(n >= 1e9) return (n/1e9).toFixed(2) + 'B';
+  if(n >= 1e6) return (n/1e6).toFixed(2) + 'M';
+  if(n >= 1e3) return (n/1e3).toFixed(2) + 'K';
+  return n.toFixed(0);
+}
+
+function getTier(amount){
+  if(amount <= 0) return { label: 'UNVERIFIED', unranked: true };
+  if(amount >= 100000000) return { label: 'FOUNDING HOOD', unranked: false };
+  if(amount >= 10000000) return { label: 'INNER CIRCLE', unranked: false };
+  if(amount >= 1000000) return { label: 'PATCHED', unranked: false };
+  if(amount >= 100000) return { label: 'INITIATE', unranked: false };
+  return { label: 'PROSPECT', unranked: false };
+}
+
+function truncateAddr(a){ return a.slice(0,6) + '…' + a.slice(-4); }
+
+function formatDate(iso){
+  if(!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+}
+
+async function loadLeaderboard(){
+  try{
+    const decimalsHex = await rpcCall('eth_call', [{ to: HOODIE_CONTRACT, data: '0x313ce567' }, 'latest']);
+    DECIMALS = Number(hexToBigInt(decimalsHex));
+
+    const res = await fetch(`${BACKEND_URL}/leaderboard?limit=100`);
+    const data = await res.json();
+
+    document.getElementById('totalHoldersStat').textContent = data.totalActiveHolders.toLocaleString();
+    document.getElementById('blockStat').textContent = data.asOfBlock.toLocaleString();
+
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+
+    data.holders.forEach(h => {
+      const amount = humanAmount(h.balance);
+      const pct = (amount / TOTAL_SUPPLY) * 100;
+      const tier = getTier(amount);
+
+      const tr = document.createElement('tr');
+      tr.id = 'row-' + h.address.toLowerCase();
+      tr.innerHTML = `
+        <td class="rank-cell ${h.rank <= 3 ? 'top3' : ''}">#${h.rank}</td>
+        <td class="addr-cell">${truncateAddr(h.address)}</td>
+        <td class="num">${pct < 0.0001 ? '<0.0001' : pct.toFixed(4)}%</td>
+        <td><span class="tier-pill ${tier.unranked ? 'unranked' : ''}">${tier.label}</span></td>
+        <td>${formatDate(h.heldSinceDate)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+  }catch(err){
+    console.error(err);
+    document.getElementById('tableBody').innerHTML =
+      '<tr class="loading-row"><td colspan="5">Couldn\'t reach the ledger — the backend may be waking up. Refresh in a moment.</td></tr>';
+  }
+}
+
+async function searchAddress(){
+  const raw = document.getElementById('searchInput').value.trim();
+  const errorBox = document.getElementById('searchError');
+  const resultBox = document.getElementById('searchResult');
+  errorBox.classList.remove('show');
+  resultBox.classList.remove('show');
+
+  if(!/^0x[a-fA-F0-9]{40}$/.test(raw)){
+    errorBox.textContent = 'That doesn\'t look like a valid address.';
+    errorBox.classList.add('show');
+    return;
+  }
+
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true;
+  btn.textContent = 'Checking…';
+
+  // clear any previous highlight
+  document.querySelectorAll('tr.highlight').forEach(el => el.classList.remove('highlight'));
+
+  try{
+    const res = await fetch(`${BACKEND_URL}/held-since/${raw}`);
+    const data = await res.json();
+
+    const amount = humanAmount(data.balance || '0');
+    const pct = (amount / TOTAL_SUPPLY) * 100;
+
+    document.getElementById('resultRank').textContent = data.rank ? '#' + data.rank.toLocaleString() : 'Unranked';
+    document.getElementById('resultAddr').textContent = truncateAddr(raw);
+    document.getElementById('resultMeta').innerHTML =
+      `${formatAmount(amount)} $HOODIE · ${pct < 0.0001 && amount > 0 ? '<0.0001' : pct.toFixed(4)}% supply<br>Held since ${formatDate(data.heldSinceDate)}`;
+
+    resultBox.classList.add('show');
+
+    const row = document.getElementById('row-' + raw.toLowerCase());
+    if(row){
+      row.classList.add('highlight');
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+  }catch(err){
+    console.error(err);
+    errorBox.textContent = 'Couldn\'t reach the ledger right now — try again shortly.';
+    errorBox.classList.add('show');
+  }finally{
+    btn.disabled = false;
+    btn.textContent = 'Find';
+  }
+}
+
+document.getElementById('searchBtn').addEventListener('click', searchAddress);
+document.getElementById('searchInput').addEventListener('keydown', e => { if(e.key === 'Enter') searchAddress(); });
+
+loadLeaderboard();
+</script>
+</body>
+</html>

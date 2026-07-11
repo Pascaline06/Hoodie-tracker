@@ -33,6 +33,19 @@ async function safeReindex(label) {
 const app = express();
 app.use(cors());
 
+// Real, shareable pages — served straight from /public.
+// Named /card and /ledger (not /leaderboard) to avoid colliding with the
+// JSON API route of the same name further down.
+app.get('/card', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'hoodie_rank_card.html'));
+});
+app.get('/ledger', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'hoodie_leaderboard.html'));
+});
+app.get('/', (req, res) => {
+  res.redirect('/card');
+});
+
 function readStore() {
   if (!fs.existsSync(STORE_PATH)) return { lastBlock: 0, holders: {} };
   return JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));

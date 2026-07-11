@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>$HOODIE — Proof of Hood</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --bg: #14110F;
+    --bg-grain-a: rgba(255,255,255,0.015);
+    --surface: #1E1A16;
+    --surface-2: #26211C;
+    --line: #35302A;
+    --hood: #8B5E3C;
+    --hood-light: #B08256;
+    --parchment: #E8DFC8;
+    --parchment-dim: #A99E85;
+    --gold: #C9A15C;
+    --unranked: #6B6255;
+    --danger: #A6453D;
+    --text: #EFE9DD;
+    --text-dim: #948A78;
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse 900px 500px at 50% -10%, rgba(139,94,60,0.12), transparent 60%),
+      radial-gradient(ellipse 700px 400px at 90% 100%, rgba(201,161,92,0.06), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    display:flex;
+    justify-content:center;
+    padding: 64px 20px 80px;
+  }
+
+  .wrap{ width:100%; max-width: 480px; }
+
+  .eyebrow{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color: var(--text-dim);
+    margin-bottom: 18px;
+  }
+  .eyebrow .dot{
+    width:5px; height:5px; border-radius:50%;
+    background: var(--hood-light);
+    box-shadow: 0 0 8px var(--hood-light);
+  }
+
+  h1.title{
+    font-family:'Fraunces', serif;
+    font-optical-sizing: auto;
+    font-weight: 600;
+    font-size: 42px;
+    line-height: 1.05;
+    text-align:center;
+    margin: 0 0 10px;
+    letter-spacing: -0.01em;
+  }
+  h1.title em{
+    font-style: italic;
+    font-weight:500;
+    color: var(--hood-light);
+  }
+
+  p.sub{
+    text-align:center;
+    color: var(--text-dim);
+    font-size: 14.5px;
+    line-height:1.6;
+    max-width: 360px;
+    margin: 0 auto 36px;
+  }
+
+  .panel{
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: 0 20px 50px -20px rgba(0,0,0,0.6);
+  }
+
+  .input-row{
+    display:flex;
+    gap:8px;
+  }
+
+  input[type=text]{
+    flex:1;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 13px 14px;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+    min-width: 0;
+  }
+  input[type=text]::placeholder{ color: #514939; }
+  input[type=text]:focus{
+    border-color: var(--hood-light);
+    box-shadow: 0 0 0 3px rgba(139,94,60,0.22);
+  }
+
+  button.verify{
+    background: linear-gradient(180deg, var(--hood-light), var(--hood));
+    color: #14110F;
+    border: none;
+    border-radius: 9px;
+    padding: 0 20px;
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: transform .12s ease, filter .12s ease;
+    white-space: nowrap;
+  }
+  button.verify:hover{ filter: brightness(1.08); }
+  button.verify:active{ transform: scale(0.97); }
+  button.verify:disabled{ opacity:0.5; cursor:default; }
+
+  .hint{
+    margin-top:10px;
+    font-size:12px;
+    color: var(--text-dim);
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .hint svg{ width:13px; height:13px; flex-shrink:0; opacity:0.7; }
+
+  .status{
+    display:none;
+    margin-top: 18px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    align-items:center;
+    gap:10px;
+  }
+  .status.show{ display:flex; }
+  .status .bar{
+    flex:1;
+    height:2px;
+    background: var(--line);
+    position:relative;
+    overflow:hidden;
+    border-radius:2px;
+  }
+  .status .bar::after{
+    content:'';
+    position:absolute; top:0; left:-40%;
+    width:40%; height:100%;
+    background: linear-gradient(90deg, transparent, var(--hood-light), transparent);
+    animation: scan 1.1s ease-in-out infinite;
+  }
+  @keyframes scan{
+    0%{ left:-40%; } 100%{ left:100%; }
+  }
+
+  .error-box{
+    display:none;
+    margin-top:16px;
+    padding: 12px 14px;
+    background: rgba(166,69,61,0.1);
+    border: 1px solid rgba(166,69,61,0.35);
+    border-radius: 9px;
+    font-size: 13px;
+    color: #E3B4AF;
+    line-height:1.5;
+  }
+  .error-box.show{ display:block; }
+
+  /* ---- Card ---- */
+  .card-stage{
+    margin-top: 22px;
+    display:none;
+  }
+  .card-stage.show{ display:block; animation: rise .5s cubic-bezier(.2,.8,.2,1); }
+  @keyframes rise{
+    from{ opacity:0; transform: translateY(14px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+
+  .card{
+    position:relative;
+    background:
+      radial-gradient(circle at 85% 8%, rgba(201,161,92,0.10), transparent 45%),
+      var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 26px 24px 22px;
+    overflow:hidden;
+  }
+  .card::before{
+    content:'';
+    position:absolute; inset:0;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0px, transparent 1px, transparent 2px);
+    pointer-events:none;
+  }
+
+  .card-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    margin-bottom: 20px;
+  }
+  .card-eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color: var(--text-dim);
+  }
+  .tier-badge{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    font-weight:600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    background: rgba(201,161,92,0.08);
+  }
+  .tier-badge.unranked{
+    border-color: var(--unranked);
+    color: var(--unranked);
+    background: transparent;
+  }
+
+  .seal-row{
+    display:flex;
+    align-items:center;
+    gap: 18px;
+    margin-bottom: 22px;
+  }
+  .seal{
+    width: 74px; height: 74px;
+    flex-shrink:0;
+    opacity:0;
+    transform: scale(1.5) rotate(-8deg);
+  }
+  .seal.stamp{
+    animation: stampIn .5s cubic-bezier(.34,1.56,.64,1) .15s forwards;
+  }
+  @keyframes stampIn{
+    0%{ opacity:0; transform: scale(1.6) rotate(-10deg); }
+    60%{ opacity:1; transform: scale(0.94) rotate(1deg); }
+    100%{ opacity:1; transform: scale(1) rotate(0deg); }
+  }
+
+  .balance-block .amount{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size: 30px;
+    line-height:1.1;
+    letter-spacing:-0.01em;
+  }
+  .balance-block .amount span{
+    font-size:15px;
+    color: var(--text-dim);
+    font-family:'IBM Plex Mono', monospace;
+    font-weight:400;
+    margin-left:6px;
+  }
+  .balance-block .pct{
+    margin-top:4px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--hood-light);
+  }
+
+  .addr-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 18px;
+  }
+  .addr-row .addr{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color: var(--text-dim);
+  }
+  .copy-btn{
+    background:none; border:none; cursor:pointer;
+    color: var(--text-dim);
+    display:flex; align-items:center; gap:5px;
+    font-family:'Inter',sans-serif;
+    font-size: 11.5px;
+    padding: 3px 6px;
+  }
+  .copy-btn:hover{ color: var(--hood-light); }
+  .copy-btn svg{ width:12px; height:12px; }
+
+  .slots{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .slot{
+    border: 1px dashed var(--line);
+    border-radius: 9px;
+    padding: 12px 12px 11px;
+  }
+  .slot .slot-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:9.5px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color: var(--text-dim);
+    margin-bottom:5px;
+  }
+  .slot .slot-value{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    color: var(--parchment-dim);
+  }
+
+  .card-footer{
+    margin-top:20px;
+    padding-top:14px;
+    border-top: 1px solid var(--line);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .card-footer .ca{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 9.5px;
+    color: #4A4438;
+  }
+
+  .actions{
+    display:flex;
+    gap:8px;
+    margin-top:14px;
+  }
+  .action-btn{
+    flex:1;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 11px;
+    font-family:'Inter',sans-serif;
+    font-size: 13px;
+    font-weight:500;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:7px;
+    transition: border-color .15s ease, color .15s ease;
+  }
+  .action-btn:hover{ border-color: var(--hood-light); color: var(--hood-light); }
+  .action-btn svg{ width:14px; height:14px; }
+
+  .disclaimer{
+    text-align:center;
+    color: #4A4438;
+    font-size: 11px;
+    line-height:1.6;
+    margin-top: 28px;
+  }
+  .disclaimer a{ color: var(--text-dim); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="eyebrow"><span class="dot"></span> ROBINHOOD CHAIN &nbsp;·&nbsp; $HOODIE</div>
+  <h1 class="title">Proof of <em>Hood</em></h1>
+  <p class="sub">Paste any public address to check its standing in the cult. Read-only — no wallet connection, nothing to sign, nothing to approve.</p>
+
+  <div class="panel">
+    <div class="input-row">
+      <input type="text" id="addrInput" placeholder="0x… your public address" autocomplete="off" spellcheck="false">
+      <button class="verify" id="verifyBtn">Verify</button>
+    </div>
+    <div class="hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      A wallet address is public information — same as looking it up on a block explorer.
+    </div>
+
+    <div class="status" id="statusRow">
+      <span id="statusText">Checking the ledger…</span>
+      <div class="bar"></div>
+    </div>
+
+    <div class="error-box" id="errorBox"></div>
+
+    <div class="card-stage" id="cardStage">
+      <div class="card">
+        <div class="card-top">
+          <div class="card-eyebrow">MEMBER CARD · $HOODIE</div>
+          <div class="tier-badge" id="tierBadge">—</div>
+        </div>
+
+        <div class="seal-row">
+          <svg class="seal" id="seal" viewBox="0 0 100 100" fill="none">
+            <circle cx="50" cy="50" r="47" stroke="#C9A15C" stroke-width="1.5" stroke-dasharray="2 3"/>
+            <circle cx="50" cy="50" r="38" stroke="#C9A15C" stroke-width="1.5"/>
+            <path d="M50 28 C38 28 32 38 32 48 L32 66 C32 70 35 72 38 72 L62 72 C65 72 68 70 68 66 L68 48 C68 38 62 28 50 28 Z" fill="none" stroke="#C9A15C" stroke-width="2"/>
+            <path d="M40 40 C40 33 44 28 50 28 C56 28 60 33 60 40" fill="none" stroke="#C9A15C" stroke-width="2"/>
+            <text x="50" y="90" text-anchor="middle" fill="#C9A15C" font-family="IBM Plex Mono, monospace" font-size="7" letter-spacing="1">VERIFIED</text>
+          </svg>
+          <div class="balance-block">
+            <div class="amount" id="amountText">0<span>$HOODIE</span></div>
+            <div class="pct" id="pctText">0% of total supply</div>
+          </div>
+        </div>
+
+        <div class="addr-row">
+          <div class="addr" id="addrDisplay">0x0000…0000</div>
+          <button class="copy-btn" id="copyBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            Copy
+          </button>
+        </div>
+
+        <div class="slots">
+          <div class="slot">
+            <div class="slot-label">Held Since</div>
+            <div class="slot-value">Syncs when indexer connects</div>
+          </div>
+          <div class="slot">
+            <div class="slot-label">X Impressions</div>
+            <div class="slot-value">Syncs when X is linked</div>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <div class="ca">CA 0xc72c…02ba3</div>
+          <div class="ca">robinhoodchain.blockscout.com</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="action-btn" id="downloadBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          Download Card
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <p class="disclaimer">Independent community tool. Not built or endorsed by Jake or Robinhood Markets, Inc.<br>Reads live from Robinhood Chain mainnet · Chain ID 4663.</p>
+
+</div>
+
+<script>
+const RPC_URL = "https://rpc.mainnet.chain.robinhood.com";
+const HOODIE_CONTRACT = "0xc72c01aab5f5678dc1d6f5c6d2b417d91d402ba3";
+const TOTAL_SUPPLY = 100000000000; // 100 billion, as stated at launch
+
+const addrInput = document.getElementById('addrInput');
+const verifyBtn = document.getElementById('verifyBtn');
+const statusRow = document.getElementById('statusRow');
+const statusText = document.getElementById('statusText');
+const errorBox = document.getElementById('errorBox');
+const cardStage = document.getElementById('cardStage');
+const seal = document.getElementById('seal');
+
+function isValidAddress(addr){
+  return /^0x[a-fA-F0-9]{40}$/.test(addr.trim());
+}
+
+async function rpcCall(method, params){
+  const res = await fetch(RPC_URL, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ jsonrpc:'2.0', id:1, method, params })
+  });
+  if(!res.ok) throw new Error('rpc-http-' + res.status);
+  const data = await res.json();
+  if(data.error) throw new Error(data.error.message || 'rpc-error');
+  return data.result;
+}
+
+function encodeBalanceOf(address){
+  const cleaned = address.trim().toLowerCase().replace('0x','');
+  const padded = cleaned.padStart(64, '0');
+  return '0x70a08231' + padded;
+}
+
+function hexToBigInt(hex){
+  if(!hex || hex === '0x') return 0n;
+  return BigInt(hex);
+}
+
+function formatAmount(n){
+  if(n >= 1e9) return (n/1e9).toFixed(2) + 'B';
+  if(n >= 1e6) return (n/1e6).toFixed(2) + 'M';
+  if(n >= 1e3) return (n/1e3).toFixed(2) + 'K';
+  return n.toFixed(0);
+}
+
+function getTier(amount){
+  if(amount <= 0) return { label: 'UNVERIFIED', unranked: true };
+  if(amount >= 100000000) return { label: 'FOUNDING HOOD', unranked: false };
+  if(amount >= 10000000) return { label: 'INNER CIRCLE', unranked: false };
+  if(amount >= 1000000) return { label: 'PATCHED', unranked: false };
+  if(amount >= 100000) return { label: 'INITIATE', unranked: false };
+  return { label: 'PROSPECT', unranked: false };
+}
+
+function showError(msg){
+  errorBox.textContent = msg;
+  errorBox.classList.add('show');
+  cardStage.classList.remove('show');
+}
+
+function truncateAddr(a){
+  return a.slice(0,6) + '…' + a.slice(-4);
+}
+
+async function verify(){
+  const raw = addrInput.value.trim();
+  errorBox.classList.remove('show');
+  cardStage.classList.remove('show');
+
+  if(!isValidAddress(raw)){
+    showError('That doesn\'t look like a valid address. It should start with 0x and be 42 characters long.');
+    return;
+  }
+
+  verifyBtn.disabled = true;
+  statusRow.classList.add('show');
+  statusText.textContent = 'Checking the ledger…';
+
+  try{
+    const [balanceHex, decimalsHex] = await Promise.all([
+      rpcCall('eth_call', [{ to: HOODIE_CONTRACT, data: encodeBalanceOf(raw) }, 'latest']),
+      rpcCall('eth_call', [{ to: HOODIE_CONTRACT, data: '0x313ce567' }, 'latest'])
+    ]);
+
+    const decimals = Number(hexToBigInt(decimalsHex));
+    const rawBalance = hexToBigInt(balanceHex);
+    const amount = Number(rawBalance) / Math.pow(10, decimals);
+    const pct = (amount / TOTAL_SUPPLY) * 100;
+    const tier = getTier(amount);
+
+    document.getElementById('amountText').innerHTML = formatAmount(amount) + ' <span>$HOODIE</span>';
+    document.getElementById('pctText').textContent = (pct < 0.0001 && amount > 0 ? '<0.0001' : pct.toFixed(4)) + '% of total supply';
+    document.getElementById('addrDisplay').textContent = truncateAddr(raw);
+
+    const badge = document.getElementById('tierBadge');
+    badge.textContent = tier.label;
+    badge.classList.toggle('unranked', tier.unranked);
+
+    seal.classList.remove('stamp');
+    void seal.offsetWidth;
+    seal.classList.add('stamp');
+
+    statusRow.classList.remove('show');
+    cardStage.classList.add('show');
+
+  }catch(err){
+    statusRow.classList.remove('show');
+    showError('Couldn\'t reach Robinhood Chain right now — the public RPC may be rate-limited. Try again in a moment.');
+    console.error(err);
+  }finally{
+    verifyBtn.disabled = false;
+  }
+}
+
+verifyBtn.addEventListener('click', verify);
+addrInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') verify(); });
+
+document.getElementById('copyBtn').addEventListener('click', () => {
+  const full = addrInput.value.trim();
+  navigator.clipboard.writeText(full);
+  const btn = document.getElementById('copyBtn');
+  const original = btn.innerHTML;
+  btn.innerHTML = 'Copied';
+  setTimeout(() => btn.innerHTML = original, 1200);
+});
+
+document.getElementById('downloadBtn').addEventListener('click', () => {
+  const card = document.querySelector('.card');
+  html2canvas(card, { backgroundColor: '#1E1A16', scale: 2 }).then(canvas => {
+    const link = document.createElement('a');
+    link.download = 'hoodie-card.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+});
+</script>
+
+</body>
+</html>
