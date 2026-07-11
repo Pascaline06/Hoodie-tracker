@@ -412,7 +412,10 @@
       <div class="card">
         <div class="card-top">
           <div class="card-eyebrow">MEMBER CARD · $HOODIE</div>
-          <div class="tier-badge" id="tierBadge">—</div>
+          <div style="text-align:right;">
+            <div class="tier-badge" id="tierBadge">—</div>
+            <div id="rankText" style="margin-top:6px; font-family:'IBM Plex Mono', monospace; font-size:11px; color: var(--text-dim);"></div>
+          </div>
         </div>
 
         <div class="seal-row">
@@ -440,11 +443,11 @@
         <div class="slots">
           <div class="slot">
             <div class="slot-label">Held Since</div>
-            <div class="slot-value">Syncs when indexer connects</div>
+            <div class="slot-value" id="heldSinceValue">Syncs when indexer connects</div>
           </div>
           <div class="slot">
             <div class="slot-label">X Impressions</div>
-            <div class="slot-value">Syncs when X is linked</div>
+            <div class="slot-value" id="impressionsValue">Syncs when X is linked</div>
           </div>
         </div>
 
@@ -471,6 +474,7 @@
 const RPC_URL = "https://rpc.mainnet.chain.robinhood.com";
 const HOODIE_CONTRACT = "0xc72c01aab5f5678dc1d6f5c6d2b417d91d402ba3";
 const TOTAL_SUPPLY = 100000000000; // 100 billion, as stated at launch
+const BACKEND_URL = "https://hoodie-tracker.onrender.com";
 
 const addrInput = document.getElementById('addrInput');
 const verifyBtn = document.getElementById('verifyBtn');
@@ -529,6 +533,11 @@ function showError(msg){
   cardStage.classList.remove('show');
 }
 
+function formatHeldSince(isoString){
+  const d = new Date(isoString);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
 function truncateAddr(a){
   return a.slice(0,6) + '…' + a.slice(-4);
 }
@@ -574,12 +583,41 @@ async function verify(){
     statusRow.classList.remove('show');
     cardStage.classList.add('show');
 
+    fetchHeldSince(raw);
+
   }catch(err){
     statusRow.classList.remove('show');
     showError('Couldn\'t reach Robinhood Chain right now — the public RPC may be rate-limited. Try again in a moment.');
     console.error(err);
   }finally{
     verifyBtn.disabled = false;
+  }
+}
+
+async function fetchHeldSince(address){
+  const heldSinceEl = document.getElementById('heldSinceValue');
+  const rankEl = document.getElementById('rankText');
+  heldSinceEl.textContent = 'Waking up the indexer…';
+  rankEl.textContent = '';
+
+  try{
+    const res = await fetch(`${BACKEND_URL}/held-since/${address}`);
+    if(!res.ok) throw new Error('backend-http-' + res.status);
+    const data = await res.json();
+
+    if(!data.heldSinceDate){
+      heldSinceEl.textContent = 'No continuous holding on record';
+    } else {
+      heldSinceEl.textContent = formatHeldSince(data.heldSinceDate) + ` (${data.daysHeld}d)`;
+    }
+
+    if(data.rank && data.totalActiveHolders){
+      rankEl.textContent = `RANK #${data.rank.toLocaleString()} OF ${data.totalActiveHolders.toLocaleString()}`;
+    }
+
+  }catch(err){
+    console.error(err);
+    heldSinceEl.textContent = 'Indexer waking up — try again shortly';
   }
 }
 
