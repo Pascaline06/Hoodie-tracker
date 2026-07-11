@@ -55,17 +55,38 @@ app.get('/held-since/:address', (req, res) => {
   const addr = req.params.address.toLowerCase();
   const match = Object.keys(store.holders).find(a => a.toLowerCase() === addr);
 
+  const allActiveHolders = Object.entries(store.holders)
+    .filter(([, v]) => BigInt(v.balance) > 0n);
+
   if (!match) {
-    return res.json({ address: addr, balance: '0', heldSince: null, daysHeld: 0 });
+    return res.json({
+      address: addr,
+      balance: '0',
+      heldSince: null,
+      heldSinceDate: null,
+      daysHeld: 0,
+      rank: null,
+      totalActiveHolders: allActiveHolders.length
+    });
   }
 
   const entry = store.holders[match];
+  const myBalance = BigInt(entry.balance);
+
+  // Rank = 1 + how many active holders have strictly more than this address.
+  // Works for every holder, not just whoever happens to be in a top-N slice.
+  const rank = myBalance > 0n
+    ? 1 + allActiveHolders.filter(([, v]) => BigInt(v.balance) > myBalance).length
+    : null;
+
   res.json({
     address: addr,
     balance: entry.balance,
     heldSince: entry.heldSince,
     heldSinceDate: toDateString(entry.heldSince),
-    daysHeld: daysSince(entry.heldSince)
+    daysHeld: daysSince(entry.heldSince),
+    rank,
+    totalActiveHolders: allActiveHolders.length
   });
 });
 
